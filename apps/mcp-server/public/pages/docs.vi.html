@@ -37,7 +37,7 @@
 <tr><td><code>get_sales_summary</code></td><td>Doanh thu và số lượng bán trong một khoảng thời gian, có so sánh</td><td>"Doanh số hôm qua so với thứ Sáu tuần trước?"</td><td>đọc</td></tr>
 <tr><td><code>get_top_movers</code></td><td>Mặt hàng bán chạy nhất / chậm nhất</td><td>"Top 5 mặt hàng doanh thu cao nhất tuần này"</td><td>đọc</td></tr>
 <tr><td><code>get_invoice_status</code></td><td>Hóa đơn nhà cung cấp gần đây: đã về, đã khớp sản phẩm, đã đồng bộ với máy bán hàng</td><td>"Hóa đơn Sunrise Beverages về chưa?"</td><td>đọc</td></tr>
-<tr><td><code>suggest_reorder</code></td><td>Gợi ý nhập gì, bao nhiêu theo từng nhà cung cấp ((số ngày giao hàng + 7) × bán trung bình mỗi ngày − tồn kho, làm tròn lên theo quy cách)</td><td>"Nên nhập gì từ nhà cung cấp sữa?"</td><td>đọc</td></tr>
+<tr><td><code>suggest_reorder</code></td><td>Gợi ý nhập gì, bao nhiêu theo từng nhà cung cấp (lượng bán dự kiến trong số ngày giao hàng + 7 ngày − tồn kho, làm tròn lên theo quy cách)</td><td>"Nên nhập gì từ nhà cung cấp sữa?"</td><td>đọc</td></tr>
 <tr><td><code>create_reorder_draft</code></td><td>Tạo đơn đặt hàng nháp (mỗi nhà cung cấp một đơn); chưa đặt gì</td><td>"Lập đơn nhập sữa và trứng"</td><td>ghi</td></tr>
 <tr><td><code>confirm_reorder</code></td><td>Xác nhận các đơn nháp trong sổ đặt hàng của cửa hàng</td><td>"Đồng ý, xác nhận"</td><td>ghi (Claude hỏi bạn trước)</td></tr>
 </table></div>

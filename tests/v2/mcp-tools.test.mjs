@@ -4,7 +4,7 @@
 // flows against Postgres + RLS.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { startMcpServer, connectClient, spoken, wordCount, TOKEN_B } from './mcp-harness.mjs';
+import { startMcpServer, connectClient, spoken, wordCount, DEMO_TENANT_ID, TOKEN_B } from './mcp-harness.mjs';
 
 let srv;
 let client;
@@ -139,15 +139,17 @@ test('get_invoice_status: latest list and supplier filter', async () => {
   assert.match(spoken(none), /don't see a recent invoice/);
 });
 
-test('suggest_reorder: qty = (lead + 7) x avg - on hand, rounded to pack', async () => {
+test('suggest_reorder: qty = expected demand over lead + 7 days - on hand, rounded to pack', async () => {
+  const { expectedUnits } = await import('../../apps/mcp-server/dist/analytics.js');
+  const stock = new Map((await srv.store.withTenant(DEMO_TENANT_ID, (repo) => repo.listStock())).map((row) => [row.sku, row]));
   const r = await call('suggest_reorder');
   assertVoiceContract(r, 'suggest_reorder');
   const lines = r.structuredContent.suppliers.flatMap((s) => s.lines.map((l) => ({ ...l, lead: s.lead_time_days })));
   assert.deepEqual(lines.map((l) => l.sku).sort(), ['BREAD-WHITE', 'COLA-330', 'EGG-10', 'MILK-1L']);
   for (const l of lines) {
-    const needed = (l.lead + 7) * l.avg_daily_sales - l.on_hand;
+    const needed = expectedUnits(stock.get(l.sku), l.lead + 7) - l.on_hand;
     assert.equal(l.suggested_qty % l.pack_size, 0, `${l.sku} rounded to pack`);
-    assert.ok(l.suggested_qty >= needed - 1 && l.suggested_qty < needed + l.pack_size + 1, `${l.sku} qty ${l.suggested_qty} vs needed ${needed}`);
+    assert.ok(l.suggested_qty >= needed - 1e-6 && l.suggested_qty < needed + l.pack_size, `${l.sku} qty ${l.suggested_qty} vs needed ${needed}`);
   }
   assert.match(spoken(r), /Shall I draft/);
 });

@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- ShopVoice restock suggestions use a weekday-aware demand forecast that ignores sold-out days, instead of a 14-day average (`docs/RESTOCK_FORECAST.md`). Tool output fields are unchanged.
+- `npm run test:v2:db:real` also runs the ShopVoice tools against Postgres.
+
 ## [0.1.0-rc.1] - 2026-03-06
 
 ### Added

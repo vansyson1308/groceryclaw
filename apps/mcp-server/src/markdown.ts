@@ -76,7 +76,7 @@ const RENDERERS: Record<string, (d: Data, c: string) => string> = {
   get_stock_level(d) {
     if (d.status === 'found') {
       const p = (d.product ?? {}) as Row;
-      return `**${str(p.name)}**: ${qty(p.on_hand, p.unit)} on hand (minimum ${qty(p.min_qty, p.unit)}), about ${days(p.days_of_cover)} of cover at ${num(p.avg_daily_sales).toFixed(1)} sold per day${p.below_min === true ? ' — **below minimum**' : ''}.`;
+      return `**${str(p.name)}**: ${qty(p.on_hand, p.unit)} on hand (minimum ${qty(p.min_qty, p.unit)}), about ${days(p.days_of_cover)} of cover, ${num(p.avg_daily_sales).toFixed(1)} sold per day over the last 14 days${p.below_min === true ? ' — **below minimum**' : ''}.`;
     }
     const names = rows(d.candidates).map((c) => `${str(c.name)} (\`${str(c.sku)}\`)`).join(', ');
     return d.status === 'ambiguous'

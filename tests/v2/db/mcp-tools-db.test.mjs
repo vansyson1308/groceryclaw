@@ -114,10 +114,44 @@ test('memory and Postgres stores agree on the same demo data', { skip }, async (
     for (const [name, args] of [['get_low_stock', {}], ['get_sales_summary', { period: 'last_7_days' }], ['suggest_reorder', {}], ['get_top_movers', {}]]) {
       const [a, b] = [await call(name, args), await memClient.callTool({ name, arguments: args })];
       assert.equal(spoken(a), spoken(b), `${name} differs between stores`);
+      assert.deepEqual(a.structuredContent, b.structuredContent, `${name} data differs between stores`);
     }
   } finally {
     await memClient.close();
     await memSrv.close();
+  }
+});
+
+test('forecast history from Postgres: sold-out days, new items and other shops', { skip }, async () => {
+  const today = todayInTimezone();
+  const store = new PgShopStore(runtimePool(admin));
+  const rowOf = async (tenant, sku) => (await store.withTenant(tenant, (repo) => repo.listStock())).find((r) => r.sku === sku);
+  const addItem = async (tenant, sku, qtyByDaysAgo) => {
+    await query(admin, "INSERT INTO product_cache (tenant_id, sku, barcode, product_name, unit, active, base_price) VALUES ($1, $2, $2, $2, 'box', true, 1000)", [tenant, sku]);
+    for (const [ago, qty] of qtyByDaysAgo) {
+      await query(admin, 'INSERT INTO sales_daily (tenant_id, sale_date, sku, qty_sold, revenue_vnd) VALUES ($1, $2::date - $3::int, $4, $5, 0)', [tenant, today, ago, sku, qty]);
+    }
+  };
+  const days = (from, to, qty) => Array.from({ length: from - to + 1 }, (_, i) => [from - i, qty]);
+  try {
+    // 10 a day, then an empty shelf for the last 6 days (stock_levels has no row: 0 on hand).
+    await addItem(DEMO_TENANT_ID, 'T-SOLDOUT', days(40, 7, 10));
+    // First sold 5 days ago.
+    await addItem(DEMO_TENANT_ID, 'T-NEW', days(5, 1, 8));
+    // Same SKU in another shop, selling 100 a day.
+    await addItem(OTHER_TENANT, 'T-NEW', days(28, 1, 100));
+
+    const soldOut = await rowOf(DEMO_TENANT_ID, 'T-SOLDOUT');
+    assert.ok(Math.abs(soldOut.avgDaily14d - 80 / 14) < 1e-6);
+    assert.ok(Math.abs(soldOut.forecast.level - 10) < 0.5, `level ${soldOut.forecast.level}`);
+    const fresh = await rowOf(DEMO_TENANT_ID, 'T-NEW');
+    assert.ok(Math.abs(fresh.forecast.level - 8) < 0.5, `level ${fresh.forecast.level}`);
+    const other = await rowOf(OTHER_TENANT, 'T-NEW');
+    assert.ok(Math.abs(other.forecast.level - 100) < 1, `level ${other.forecast.level}`);
+  } finally {
+    for (const table of ['sales_daily', 'product_cache']) {
+      await query(admin, `DELETE FROM ${table} WHERE sku = ANY($1)`, [['T-SOLDOUT', 'T-NEW']]);
+    }
   }
 });
 

@@ -8,7 +8,9 @@ import type {
   ShopStore, SkuSales, StockRow, Supplier
 } from './store.js';
 import { ShopDataError } from './store.js';
-import { addDays } from './analytics.js';
+import { addDays, daysBetweenInclusive, weekdayIndex } from './analytics.js';
+import { HISTORY_DAYS, dailyHistories, forecastDemand } from './forecast.js';
+import type { ProductSales } from './forecast.js';
 
 export interface MemoryProduct {
   readonly sku: string;
@@ -159,14 +161,34 @@ class MemoryRepository implements ShopRepository {
   }
 
   async listStock(): Promise<StockRow[]> {
-    const from = addDays(this.data.today, -14);
+    const { today, products } = this.data;
+    const from = addDays(today, -14);
     const units = new Map<string, number>();
+    const windowStart = addDays(today, -HISTORY_DAYS);
+    const recent = new Map<string, { byDaysAgo: Map<number, number>; soldBefore: boolean }>(
+      products.map((p) => [p.sku, { byDaysAgo: new Map(), soldBefore: false }])
+    );
     for (const s of this.data.sales) {
-      if (s.date >= from && s.date < this.data.today) units.set(s.sku, (units.get(s.sku) ?? 0) + s.qty);
+      if (s.date >= today) continue;
+      if (s.date >= from) units.set(s.sku, (units.get(s.sku) ?? 0) + s.qty);
+      const entry = recent.get(s.sku);
+      if (!entry) continue;
+      if (s.date < windowStart) {
+        if (s.qty > 0) entry.soldBefore = true;
+      } else {
+        const ago = daysBetweenInclusive(s.date, today) - 1;
+        entry.byDaysAgo.set(ago, (entry.byDaysAgo.get(ago) ?? 0) + s.qty);
+      }
     }
-    return [...this.data.products]
+    const histories = dailyHistories(recent as ReadonlyMap<string, ProductSales>);
+    const weekday = weekdayIndex(today);
+    return [...products]
       .sort((a, b) => a.name.localeCompare(b.name))
-      .map((p) => ({ ...p, avgDaily14d: (units.get(p.sku) ?? 0) / 14 }));
+      .map((p) => ({
+        ...p,
+        avgDaily14d: (units.get(p.sku) ?? 0) / 14,
+        forecast: forecastDemand(histories.get(p.sku) ?? [], weekday, p.onHand)
+      }));
   }
 
   async searchProducts(query: string, limit: number): Promise<ProductMatch[]> {
