@@ -1,6 +1,7 @@
 // Data access contract for ShopVoice tools. Every call happens inside
 // ShopStore.withTenant(), which the Postgres implementation maps onto
 // runTenantScopedTransaction so RLS scopes all reads and writes.
+import type { DemandForecast } from './forecast.js';
 
 export interface ResolvedToken {
   readonly tenantId: string;
@@ -31,6 +32,8 @@ export interface StockRow {
   readonly leadTimeDays: number;
   /** Average units sold per day over the 14 full days before `today`. */
   readonly avgDaily14d: number;
+  /** Weekday-aware demand forecast; null or absent = plan with avgDaily14d (see forecast.ts). */
+  readonly forecast?: DemandForecast | null;
 }
 
 export interface ProductMatch {

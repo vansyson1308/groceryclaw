@@ -159,7 +159,7 @@ function byUrgency(a: StockRow, b: StockRow): number {
 export const getLowStock = defineTool({
   name: 'get_low_stock',
   title: 'What is running low',
-  description: 'Lists products at or below their minimum stock level, most urgent first (fewest days of cover = on hand / average daily sales over 14 days). Use for "what\'s running low?" or "what do I need to order?".',
+  description: 'Lists products at or below their minimum stock level, most urgent first (fewest days of cover = days until the stock on hand sells out at the expected demand, weekend peaks included). avg_daily_sales is the plain average actually sold per day over the last 14 days. Use for "what\'s running low?" or "what do I need to order?".',
   input: {
     limit: z.number().int().min(1).max(50).default(10).describe('Max items in structured output (speech always mentions at most 3).')
   },
@@ -563,7 +563,7 @@ function summarizePlans(plans: SupplierPlan[]): string[] {
 export const suggestReorder = defineTool({
   name: 'suggest_reorder',
   title: 'Suggest a reorder',
-  description: `Per supplier, what to reorder now: items at/below minimum or about to run out before the next delivery. Suggested quantity = (supplier lead time + ${COVER_BUFFER_DAYS} days) x average daily sales - on hand, rounded up to the pack size. Applies the owner's remembered rules (preferred supplier, caps, skipped items) and says so. Read-only: it does not create an order.`,
+  description: `Per supplier, what to reorder now: items at/below minimum or about to run out before the next delivery. Suggested quantity = (supplier lead time + ${COVER_BUFFER_DAYS} days) of expected demand - on hand, rounded up to the pack size. Expected demand follows the item's weekday pattern and recent sales, and ignores days it was sold out. Applies the owner's remembered rules (preferred supplier, caps, skipped items) and says so. Read-only: it does not create an order.`,
   input: {
     supplier: z.string().trim().max(80).optional().describe('Only suggest for this supplier (name or code).'),
     voice_profile: voiceProfileArg

@@ -22,6 +22,6 @@ If `create_reorder_draft` says a product name is ambiguous or not found, ask the
 
 ## Rules
 
-- Suggested quantities come from sales history: (supplier lead time + 7 days) × average daily sales − stock on hand, rounded up to the pack size. Explain this if the user asks.
+- Suggested quantities come from sales history: expected demand over the supplier lead time + 7 days − stock on hand, rounded up to the pack size. Expected demand follows the item's weekday pattern and recent sales, and ignores days it was sold out. Explain this if the user asks.
 - Use the currency and units the tools return. For Vietnamese conversations write amounts as `1.250.000 ₫`.
 - If ShopVoice answers that the connection is read-only, explain that order permissions were not granted when connecting, and that the user should reconnect ShopVoice and allow "create and confirm purchase-order drafts".

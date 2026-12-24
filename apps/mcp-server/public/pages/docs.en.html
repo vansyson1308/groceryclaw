@@ -37,7 +37,7 @@
 <tr><td><code>get_sales_summary</code></td><td>Revenue and units for a period, compared with the same weekday or the previous period</td><td>"How were sales yesterday compared to last Friday?"</td><td>read</td></tr>
 <tr><td><code>get_top_movers</code></td><td>Best or slowest sellers by units or revenue</td><td>"Top 5 products by revenue this week"</td><td>read</td></tr>
 <tr><td><code>get_invoice_status</code></td><td>Recent supplier invoices: arrived, matched to products, or synced to the point-of-sale system</td><td>"Did the Sunrise Beverages invoice arrive?"</td><td>read</td></tr>
-<tr><td><code>suggest_reorder</code></td><td>What to reorder per supplier and how much ((lead time + 7 days) × average daily sales − stock, rounded up to the pack size)</td><td>"What should I reorder from the dairy supplier?"</td><td>read</td></tr>
+<tr><td><code>suggest_reorder</code></td><td>What to reorder per supplier and how much (expected demand over the lead time + 7 days − stock, rounded up to the pack size)</td><td>"What should I reorder from the dairy supplier?"</td><td>read</td></tr>
 <tr><td><code>create_reorder_draft</code></td><td>Creates purchase-order drafts, one per supplier. Nothing is ordered yet</td><td>"Draft a reorder for milk and eggs"</td><td>write</td></tr>
 <tr><td><code>confirm_reorder</code></td><td>Confirms those drafts in your shop's purchase orders</td><td>"Yes, confirm it"</td><td>write (Claude asks you first)</td></tr>
 </table></div>

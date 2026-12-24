@@ -5,6 +5,8 @@ import type {
   NewPreference, PreferenceKind, ResolvedToken, ShopPreference, ShopRepository, ShopStore, SkuSales, StockRow, Supplier
 } from './store.js';
 import { ShopDataError } from './store.js';
+import { weekdayIndex } from './analytics.js';
+import { HISTORY_DAYS, dailyHistories, forecastDemand } from './forecast.js';
 
 type Queryable = Pick<PgClientLike, 'query'>;
 
@@ -53,20 +55,32 @@ class PgShopRepository implements ShopRepository {
               COALESCE(r.min_qty, 0) AS min_qty, COALESCE(r.reorder_qty, 0) AS reorder_qty,
               COALESCE(r.pack_size, 1) AS pack_size, COALESCE(r.unit_cost_vnd, 0) AS unit_cost_vnd,
               r.preferred_supplier_code, COALESCE(r.lead_time_days, 2) AS lead_time_days,
-              COALESCE(sd.units, 0) / 14.0 AS avg_daily
+              COALESCE(sd.units_14d, 0) / 14.0 AS avg_daily, sd.by_days_ago,
+              EXISTS (
+                SELECT 1 FROM sales_daily old
+                 WHERE old.tenant_id = p.tenant_id AND old.sku = p.sku
+                   AND old.sale_date < $1::date - $2::int AND old.qty_sold > 0
+              ) AS sold_before
          FROM product_cache p
          LEFT JOIN stock_levels s ON s.tenant_id = p.tenant_id AND s.sku = p.sku
          LEFT JOIN reorder_rules r ON r.tenant_id = p.tenant_id AND r.sku = p.sku
          LEFT JOIN (
-           SELECT sku, sum(qty_sold) AS units FROM sales_daily
+           SELECT sku, sum(qty_sold) FILTER (WHERE sale_date >= $1::date - 14) AS units_14d,
+                  json_object_agg($1::date - sale_date, qty_sold) AS by_days_ago
+             FROM sales_daily
             WHERE tenant_id = _rls_tenant_id()
-              AND sale_date >= $1::date - 14 AND sale_date < $1::date
+              AND sale_date >= $1::date - $2::int AND sale_date < $1::date
             GROUP BY sku
          ) sd ON sd.sku = p.sku
         WHERE p.tenant_id = _rls_tenant_id() AND p.active = true
         ORDER BY p.product_name`,
-      [today]
+      [today, HISTORY_DAYS]
     );
+    const histories = dailyHistories(new Map(rows.map((r) => [str(r.sku), {
+      byDaysAgo: new Map(Object.entries((r.by_days_ago ?? {}) as Record<string, unknown>).map(([ago, qty]) => [Number(ago), num(qty)])),
+      soldBefore: r.sold_before === true
+    }])));
+    const weekday = weekdayIndex(today);
     return rows.map((r) => ({
       sku: str(r.sku),
       name: str(r.product_name),
@@ -79,7 +93,8 @@ class PgShopRepository implements ShopRepository {
       unitCostVnd: num(r.unit_cost_vnd),
       supplierCode: strOrNull(r.preferred_supplier_code),
       leadTimeDays: num(r.lead_time_days),
-      avgDaily14d: num(r.avg_daily)
+      avgDaily14d: num(r.avg_daily),
+      forecast: forecastDemand(histories.get(str(r.sku)) ?? [], weekday, num(r.on_hand))
     }));
   }
 

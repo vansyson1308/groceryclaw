@@ -1,5 +1,6 @@
 // Pure date/period and forecasting helpers (no I/O), unit-tested directly.
 import type { StockRow } from './store.js';
+import { forecastDaysOfCover, forecastUnits } from './forecast.js';
 
 const DAY_MS = 86_400_000;
 export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
@@ -124,8 +125,14 @@ export function resolveComparison(
   return { start, end, label, partial: false };
 }
 
-/** On-hand divided by average daily sales; null when nothing sold recently. */
-export function daysOfCover(row: Pick<StockRow, 'onHand' | 'avgDaily14d'>): number | null {
+/** Units the shop should expect to sell over the next `days` days, today included. */
+export function expectedUnits(row: Pick<StockRow, 'avgDaily14d' | 'forecast'>, days: number): number {
+  return row.forecast ? forecastUnits(row.forecast, days) : days * row.avgDaily14d;
+}
+
+/** Days until the stock on hand runs out at the expected demand; null when nothing sold recently. */
+export function daysOfCover(row: Pick<StockRow, 'onHand' | 'avgDaily14d' | 'forecast'>): number | null {
+  if (row.forecast) return Math.round(forecastDaysOfCover(row.forecast, row.onHand) * 10) / 10;
   if (row.avgDaily14d <= 0) return null;
   return Math.round((row.onHand / row.avgDaily14d) * 10) / 10;
 }
@@ -142,12 +149,12 @@ export function roundUpToPack(qty: number, packSize: number): number {
 export const COVER_BUFFER_DAYS = 7;
 
 /**
- * Suggested order quantity: cover target (lead time + 7 days) x forecast
- * (14-day average) minus on hand, rounded up to the pack size. Low-stock items
- * with no recent sales fall back to the rule's reorder_qty.
+ * Suggested order quantity: expected demand over the cover target (lead time +
+ * 7 days) minus on hand, rounded up to the pack size. Low-stock items with no
+ * recent sales fall back to the rule's reorder_qty.
  */
 export function suggestedOrderQty(row: StockRow): number {
-  const target = (row.leadTimeDays + COVER_BUFFER_DAYS) * row.avgDaily14d;
+  const target = expectedUnits(row, row.leadTimeDays + COVER_BUFFER_DAYS);
   const needed = target - row.onHand;
   if (needed > 0) return roundUpToPack(needed, row.packSize);
   if (isLowStock(row) && row.reorderQty > 0) return roundUpToPack(row.reorderQty, row.packSize);
